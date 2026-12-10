@@ -1,6 +1,8 @@
 "use client";
 
 import {
+  BarChart3,
+  HelpCircle,
   Home,
   Link2,
   LogOut,
@@ -55,6 +57,11 @@ const menuItems = [
     icon: Plus,
   },
   {
+    title: "Statistiques",
+    url: "/dashboard/stats",
+    icon: BarChart3,
+  },
+  {
     title: "Plateformes connectées",
     url: "/dashboard/platforms",
     icon: Link2,
@@ -68,6 +75,11 @@ const menuItems = [
     title: "Paramètres",
     url: "/dashboard/settings",
     icon: Settings,
+  },
+  {
+    title: "Aide",
+    url: "/aide",
+    icon: HelpCircle,
   },
 ];
 

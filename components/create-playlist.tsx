@@ -14,7 +14,7 @@ import {
 } from "lucide-react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -75,6 +75,16 @@ export default function CreatePlaylist() {
   const [isExporting, setIsExporting] = useState(false);
   const [spotifyUrl, setSpotifyUrl] = useState<string | null>(null);
   const [exportError, setExportError] = useState("");
+
+  // Visibilité par défaut issue des préférences de l'utilisateur
+  useEffect(() => {
+    fetch("/api/me")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (d?.user?.preferences?.privacy?.publicByDefault) setIsPublic(true);
+      })
+      .catch(() => {});
+  }, []);
 
   const handleAddTrack = (track: Track) => {
     if (!selectedTracks.find((t) => t.id === track.id)) {
