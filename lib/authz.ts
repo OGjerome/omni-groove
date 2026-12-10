@@ -7,12 +7,17 @@ import { ApiError } from "@/lib/api";
  */
 export async function requireUser() {
   const session = await auth();
+  const id = session?.user?.id;
   const email = session?.user?.email;
-  if (!session || !email) {
+  if (!session || (!id && !email)) {
     throw new ApiError(401, "Non autorisé");
   }
 
-  const user = await prisma.user.findUnique({ where: { email } });
+  // L'id est posé dans la session au login ; repli sur l'email pour les
+  // sessions ouvertes avant cette version.
+  const user = id
+    ? await prisma.user.findUnique({ where: { id } })
+    : await prisma.user.findUnique({ where: { email: email! } });
   if (!user) {
     throw new ApiError(401, "Utilisateur introuvable, veuillez vous reconnecter");
   }

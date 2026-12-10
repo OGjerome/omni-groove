@@ -144,3 +144,11 @@ export async function exportToSpotify(
     warning,
   };
 }
+
+/** Recherche un morceau Spotify par ISRC (filtre `isrc:` de la recherche). */
+export async function searchSpotifyByIsrc(token: string, isrc: string): Promise<SpotifyTrackItem | null> {
+  const params = new URLSearchParams({ q: `isrc:${isrc}`, type: "track", limit: "1" });
+  const res = await spotifyFetch(token, `/search?${params}`, {}, "recherche ISRC");
+  const data = (await res.json()) as { tracks?: { items?: SpotifyTrackItem[] } };
+  return data.tracks?.items?.[0] ?? null;
+}

@@ -7,9 +7,7 @@ import {
   Globe,
   Lock,
   Music,
-  Plus,
   Save,
-  Search,
   Trash2,
   Upload,
   XCircle,
@@ -25,24 +23,9 @@ import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
 import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
+import { TrackSearch, type SearchTrack } from "@/components/playlist/track-search";
 
-type Track = {
-  id: string;
-  title: string;
-  artist: string;
-  album: string;
-  duration: string;
-  cover: string;
-  spotifyId: string;
-  spotifyUri: string;
-  platforms: {
-    spotify: boolean;
-    deezer: boolean;
-    youtube: boolean;
-    apple: boolean;
-    soundcloud: boolean;
-  };
-};
+type Track = SearchTrack;
 
 const platformIcons = {
   spotify: {
@@ -73,48 +56,6 @@ const platformIcons = {
       </div>
     ),
   },
-  youtube: {
-    name: "YouTube Music",
-    component: (
-      <div className="w-4 h-4 rounded-full overflow-hidden">
-        <Image
-          src="/youtube-music.png"
-          alt="YouTube Music"
-          width={16}
-          height={16}
-          className="w-full h-full object-cover"
-        />
-      </div>
-    ),
-  },
-  apple: {
-    name: "Apple Music",
-    component: (
-      <div className="w-4 h-4 rounded-full overflow-hidden">
-        <Image
-          src="/apple-music.png"
-          alt="Apple Music"
-          width={16}
-          height={16}
-          className="w-full h-full object-cover"
-        />
-      </div>
-    ),
-  },
-  soundcloud: {
-    name: "SoundCloud",
-    component: (
-      <div className="w-4 h-4 rounded-full overflow-hidden">
-        <Image
-          src="/soundcloud.webp"
-          alt="SoundCloud"
-          width={16}
-          height={16}
-          className="w-full h-full object-cover"
-        />
-      </div>
-    ),
-  },
 };
 
 export default function CreatePlaylist() {
@@ -123,11 +64,7 @@ export default function CreatePlaylist() {
   const [playlistName, setPlaylistName] = useState("");
   const [playlistDescription, setPlaylistDescription] = useState("");
   const [isPublic, setIsPublic] = useState(false);
-  const [searchQuery, setSearchQuery] = useState("");
-  const [searchResults, setSearchResults] = useState<Track[]>([]);
   const [selectedTracks, setSelectedTracks] = useState<Track[]>([]);
-  const [isSearching, setIsSearching] = useState(false);
-  const [searchError, setSearchError] = useState("");
 
   // Sauvegarde en DB
   const [isSaving, setIsSaving] = useState(false);
@@ -147,37 +84,6 @@ export default function CreatePlaylist() {
 
   const handleRemoveTrack = (trackId: string) => {
     setSelectedTracks((prev) => prev.filter((t) => t.id !== trackId));
-  };
-
-  const handleSearch = async () => {
-    if (!searchQuery.trim()) {
-      setSearchResults([]);
-      setSearchError("");
-      return;
-    }
-
-    try {
-      setIsSearching(true);
-      setSearchError("");
-
-      const response = await fetch(
-        `/api/spotify/search?q=${encodeURIComponent(searchQuery)}`
-      );
-
-      const data = await response.json();
-
-      if (!response.ok) {
-        throw new Error(data.error || "Erreur de recherche");
-      }
-
-      setSearchResults(data.tracks || []);
-    } catch (error) {
-      console.error(error);
-      setSearchResults([]);
-      setSearchError("Impossible de rechercher sur Spotify");
-    } finally {
-      setIsSearching(false);
-    }
   };
 
   const handleSave = async () => {
@@ -333,7 +239,7 @@ export default function CreatePlaylist() {
                       </p>
                       <p className="text-xs text-gray-500">
                         {isPublic
-                          ? "Visible par tout le monde sur Spotify"
+                          ? "Visible par toute personne disposant du lien de partage"
                           : "Seulement visible par vous"}
                       </p>
                     </div>
@@ -369,111 +275,11 @@ export default function CreatePlaylist() {
                   Rechercher des morceaux
                 </CardTitle>
               </CardHeader>
-              <CardContent className="space-y-4">
-                <div className="flex gap-2">
-                  <div className="relative flex-1">
-                    <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-500 w-4 h-4" />
-                    <Input
-                      placeholder="Rechercher un artiste, titre, album..."
-                      value={searchQuery}
-                      onChange={(e) => setSearchQuery(e.target.value)}
-                      className="pl-10 bg-gray-800/50 border-violet-500/30 text-white placeholder:text-gray-500 focus:border-violet-400 focus:ring-violet-400/20"
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter") {
-                          e.preventDefault();
-                          handleSearch();
-                        }
-                      }}
-                    />
-                  </div>
-                  <Button
-                    onClick={handleSearch}
-                    disabled={isSearching}
-                    className="bg-gradient-to-r from-violet-500 to-blue-500 hover:from-violet-600 hover:to-blue-600 text-white border-0"
-                  >
-                    {isSearching ? "..." : "Rechercher"}
-                  </Button>
-                </div>
-
-                {/* Search Results */}
-                {searchQuery && (
-                  <div className="space-y-2">
-                    <h4 className="text-sm font-medium text-gray-300">
-                      Résultats de recherche
-                    </h4>
-                    {searchError && (
-                      <p className="text-sm text-red-400">{searchError}</p>
-                    )}
-                    <div className="space-y-2 max-h-80 overflow-y-auto">
-                      {searchResults.map((track) => (
-                        <div
-                          key={track.id}
-                          className="flex items-center gap-3 p-3 bg-gray-800/30 rounded-lg hover:bg-gray-800/50 transition-colors"
-                        >
-                          {/* Cover de l'album Spotify */}
-                          <div className="w-10 h-10 rounded flex-shrink-0 overflow-hidden bg-gradient-to-br from-violet-500 to-blue-500">
-                            {track.cover && track.cover !== "/spotify.png" ? (
-                              <Image
-                                src={track.cover}
-                                alt={track.title}
-                                width={40}
-                                height={40}
-                                className="w-full h-full object-cover"
-                              />
-                            ) : (
-                              <div className="w-full h-full flex items-center justify-center">
-                                <Music className="w-5 h-5 text-white" />
-                              </div>
-                            )}
-                          </div>
-                          <div className="flex-1 min-w-0">
-                            <div className="font-medium text-white truncate">
-                              {track.title}
-                            </div>
-                            <div className="text-sm text-gray-400 truncate">
-                              {track.artist} • {track.album}
-                            </div>
-                          </div>
-                          <div className="flex items-center gap-2">
-                            {Object.entries(track.platforms).map(
-                              ([platform, available]) => (
-                                <div
-                                  key={platform}
-                                  className={`w-4 h-4 rounded-full flex items-center justify-center ${
-                                    available ? "" : "bg-gray-700"
-                                  }`}
-                                >
-                                  {available ? (
-                                    platformIcons[
-                                      platform as keyof typeof platformIcons
-                                    ]?.component || (
-                                      <CheckCircle className="w-2 h-2 text-white" />
-                                    )
-                                  ) : (
-                                    <XCircle className="w-2 h-2 text-gray-500" />
-                                  )}
-                                </div>
-                              )
-                            )}
-                          </div>
-                          <span className="text-xs text-gray-500 font-mono">
-                            {track.duration}
-                          </span>
-                          <Button
-                            size="sm"
-                            onClick={() => handleAddTrack(track)}
-                            disabled={selectedTracks.some(
-                              (t) => t.id === track.id
-                            )}
-                            className="bg-violet-500 hover:bg-violet-600 text-white border-0 disabled:opacity-50"
-                          >
-                            <Plus className="w-4 h-4" />
-                          </Button>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                )}
+              <CardContent>
+                <TrackSearch
+                  onAdd={handleAddTrack}
+                  isSelected={(t) => selectedTracks.some((s) => s.id === t.id)}
+                />
               </CardContent>
             </Card>
           </div>
@@ -600,7 +406,7 @@ export default function CreatePlaylist() {
                           </div>
                         </div>
                         <div className="flex items-center gap-2">
-                          {Object.entries(track.platforms).map(
+                          {Object.entries(track.platforms).filter(([p]) => p in platformIcons).map(
                             ([platform, available]) => (
                               <div
                                 key={platform}

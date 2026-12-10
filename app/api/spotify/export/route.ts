@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { ApiError, withErrors } from "@/lib/api";
+import { ApiError, parseBody, withErrors } from "@/lib/api";
+import { exportSchema } from "@/lib/validation";
+import { completeSpotifyLinks } from "@/lib/matching";
 import { requirePlaylistOwner } from "@/lib/authz";
 import { exportToSpotify } from "@/lib/providers/spotify";
 
@@ -8,11 +10,7 @@ import { exportToSpotify } from "@/lib/providers/spotify";
 // Body: { playlistId: string }
 // Exporte une playlist de l'utilisateur connecté vers son compte Spotify.
 export const POST = withErrors(async (request: Request) => {
-  const body = (await request.json().catch(() => null)) as { playlistId?: unknown } | null;
-  const playlistId = typeof body?.playlistId === "string" ? body.playlistId : "";
-  if (!playlistId) {
-    throw new ApiError(400, "playlistId requis");
-  }
+  const { playlistId } = await parseBody(request, exportSchema);
 
   // Contrôle d'accès : seule la personne propriétaire peut exporter sa playlist
   const { session } = await requirePlaylistOwner(playlistId);
@@ -21,6 +19,11 @@ export const POST = withErrors(async (request: Request) => {
   if (!accessToken) {
     throw new ApiError(401, "Utilisateur non connecté à Spotify. Veuillez vous reconnecter.");
   }
+
+  // Conversion : retrouve sur Spotify (par ISRC) les morceaux ajoutés depuis Deezer
+  await completeSpotifyLinks(playlistId, accessToken).catch((err) =>
+    console.error("Correspondance Spotify:", err)
+  );
 
   const playlist = await prisma.playlist.findUniqueOrThrow({
     where: { id: playlistId },
@@ -40,6 +43,16 @@ export const POST = withErrors(async (request: Request) => {
     name: playlist.title,
     description: playlist.description,
     trackIds,
+  });
+
+  await prisma.playlistExport.create({
+    data: {
+      playlistId,
+      platform: "SPOTIFY",
+      externalId: result.id,
+      externalUrl: result.url,
+      trackCount: result.added,
+    },
   });
 
   const missing = playlist.tracks.length - trackIds.length;

@@ -34,3 +34,23 @@ export function withErrors<A extends unknown[]>(
     }
   };
 }
+
+/**
+ * Lit et valide le body JSON d'une requête avec un schéma zod.
+ * Lève une ApiError 400 avec le premier message d'erreur lisible.
+ */
+export async function parseBody<T>(
+  request: Request,
+  schema: { safeParse: (v: unknown) => { success: true; data: T } | { success: false; error: { issues: { message: string; path: PropertyKey[] }[] } } }
+): Promise<T> {
+  const raw = await request.json().catch(() => {
+    throw new ApiError(400, "Corps de requête JSON invalide");
+  });
+  const result = schema.safeParse(raw);
+  if (!result.success) {
+    const issue = result.error.issues[0];
+    const where = issue?.path?.length ? `${issue.path.join(".")} : ` : "";
+    throw new ApiError(400, `${where}${issue?.message ?? "Données invalides"}`, "VALIDATION_ERROR");
+  }
+  return result.data;
+}
