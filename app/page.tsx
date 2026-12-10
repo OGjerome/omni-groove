@@ -102,7 +102,7 @@ export default function LandingPage() {
               <CardContent>
                 <CardDescription className="text-gray-300">
                   Ajoutez des morceaux de différentes plateformes en un clic.
-                  Spotify, Apple Music, Deezer - tout est connecté.
+                  Spotify et Deezer réunis dans une seule recherche.
                 </CardDescription>
               </CardContent>
             </Card>
@@ -414,6 +414,13 @@ export default function LandingPage() {
               <Link href="#features">En savoir plus</Link>
             </Button>
           </div>
+          <p className="mt-6 text-sm text-gray-500">
+            En vous connectant avec Spotify, vous acceptez notre{" "}
+            <Link href="/confidentialite" className="underline hover:text-gray-300">
+              politique de confidentialité
+            </Link>
+            .
+          </p>
         </div>
       </section>
 
@@ -430,22 +437,22 @@ export default function LandingPage() {
               </span>
             </div>
             <div className="flex gap-6 text-gray-400">
-              <Link href="#" className="hover:text-white transition-colors">
-                À propos
+              <Link href="/aide" className="hover:text-white transition-colors">
+                Aide
               </Link>
-              <Link href="#" className="hover:text-white transition-colors">
+              <Link href="/aide#contact" className="hover:text-white transition-colors">
                 Contact
               </Link>
-              <Link href="#" className="hover:text-white transition-colors">
-                Conditions
+              <Link href="/mentions-legales" className="hover:text-white transition-colors">
+                Mentions légales
               </Link>
-              <Link href="#" className="hover:text-white transition-colors">
+              <Link href="/confidentialite" className="hover:text-white transition-colors">
                 Confidentialité
               </Link>
             </div>
           </div>
           <div className="mt-8 border-gray-800 text-end text-sm text-gray-400">
-            <p>&copy; 2025 OmniGroove. Tous droits réservés.</p>
+            <p>&copy; {new Date().getFullYear()} OmniGroove. Tous droits réservés.</p>
           </div>
         </div>
       </footer>

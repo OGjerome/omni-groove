@@ -1,112 +1,54 @@
 import { NextResponse } from "next/server";
-import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
+import { parseBody, withErrors } from "@/lib/api";
+import { playlistUpdateSchema } from "@/lib/validation";
+import { requirePlaylistOwner } from "@/lib/authz";
 
-// GET /api/playlists/[id] — Récupérer une playlist par ID
-export async function GET(
-  _request: Request,
-  { params }: { params: Promise<{ id: string }> }
-) {
-  const session = await auth();
-  if (!session?.user?.email) {
-    return NextResponse.json({ error: "Non autorisé" }, { status: 401 });
-  }
+type Ctx = { params: Promise<{ id: string }> };
 
+// GET /api/playlists/[id] — Récupérer une playlist de l'utilisateur connecté
+export const GET = withErrors(async (_request: Request, { params }: Ctx) => {
   const { id } = await params;
-
-  const user = await prisma.user.findUnique({
-    where: { email: session.user.email },
-    select: { id: true },
-  });
-
-  if (!user) {
-    return NextResponse.json(
-      { error: "Utilisateur introuvable" },
-      { status: 404 }
-    );
-  }
+  await requirePlaylistOwner(id);
 
   const playlist = await prisma.playlist.findUnique({
     where: { id },
     include: {
-      owner: {
-        select: { name: true, image: true },
-      },
+      owner: { select: { name: true, image: true } },
       tracks: {
-        include: {
-          track: {
-            include: { links: true },
-          },
-        },
+        include: { track: { include: { links: true } } },
         orderBy: { position: "asc" },
       },
+      exports: { orderBy: { createdAt: "desc" } },
     },
   });
 
-  if (!playlist) {
-    return NextResponse.json(
-      { error: "Playlist introuvable" },
-      { status: 404 }
-    );
-  }
-
-  if (playlist.ownerId !== user.id) {
-    return NextResponse.json(
-      { error: "Vous n'êtes pas le propriétaire de cette playlist" },
-      { status: 403 }
-    );
-  }
-
   return NextResponse.json({ playlist });
-}
+});
 
-export async function DELETE(
-  _request: Request,
-  { params }: { params: Promise<{ id: string }> }
-) {
-  const session = await auth();
-  if (!session?.user?.email) {
-    return NextResponse.json({ error: "Non autorisé" }, { status: 401 });
-  }
-
+// DELETE /api/playlists/[id] — Supprimer une playlist
+export const DELETE = withErrors(async (_request: Request, { params }: Ctx) => {
   const { id } = await params;
+  await requirePlaylistOwner(id);
 
-  // Vérifier que l'utilisateur est bien le propriétaire
-  const user = await prisma.user.findUnique({
-    where: { email: session.user.email },
-    select: { id: true },
-  });
-
-  if (!user) {
-    return NextResponse.json(
-      { error: "Utilisateur introuvable" },
-      { status: 404 }
-    );
-  }
-
-  const playlist = await prisma.playlist.findUnique({
-    where: { id },
-    select: { ownerId: true },
-  });
-
-  if (!playlist) {
-    return NextResponse.json(
-      { error: "Playlist introuvable" },
-      { status: 404 }
-    );
-  }
-
-  if (playlist.ownerId !== user.id) {
-    return NextResponse.json(
-      { error: "Vous n'êtes pas le propriétaire de cette playlist" },
-      { status: 403 }
-    );
-  }
-
-  // Supprimer la playlist (cascade supprime TrackInPlaylist)
-  await prisma.playlist.delete({
-    where: { id },
-  });
-
+  // La cascade supprime les TrackInPlaylist
+  await prisma.playlist.delete({ where: { id } });
   return NextResponse.json({ success: true });
-}
+});
+
+// PATCH /api/playlists/[id] — Modifier titre, description, visibilité
+export const PATCH = withErrors(async (request: Request, { params }: Ctx) => {
+  const { id } = await params;
+  await requirePlaylistOwner(id);
+  const body = await parseBody(request, playlistUpdateSchema);
+
+  const playlist = await prisma.playlist.update({
+    where: { id },
+    data: {
+      ...(body.title !== undefined ? { title: body.title } : {}),
+      ...(body.description !== undefined ? { description: body.description || null } : {}),
+      ...(body.isPublic !== undefined ? { isPublic: body.isPublic } : {}),
+    },
+  });
+  return NextResponse.json({ playlist });
+});
