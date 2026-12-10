@@ -1,8 +1,9 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { SITE } from "@/lib/site";
 
 /** Durée de conservation des comptes inactifs (voir la politique de confidentialité). */
-export const INACTIVITY_MONTHS = 24;
+const INACTIVITY_MONTHS = SITE.retentionMonths;
 
 // GET /api/cron/purge-inactive — appelé par Vercel Cron (voir vercel.json)
 // Supprime les comptes sans connexion depuis INACTIVITY_MONTHS mois.

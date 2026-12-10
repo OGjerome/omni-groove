@@ -72,5 +72,7 @@ export default auth(async (req) => {
 });
 
 export const config = {
+  // Runtime Node.js (stable depuis Next 15.5) : compatible avec le client Upstash et jose
+  runtime: "nodejs",
   matcher: ["/dashboard/:path*", "/api/:path*"],
 };
