@@ -18,6 +18,10 @@ import Image from "next/image";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { useSession } from "next-auth/react";
+import { toast } from "sonner";
+import { ConfirmDialog } from "@/components/confirm-dialog";
+import { PlatformIcon } from "@/components/playlist/platform-icon";
+import { PLATFORMS, type PlatformCode } from "@/lib/platforms";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -66,33 +70,6 @@ interface Playlist {
   updatedAt: string;
 }
 
-const platformIcons = {
-  SPOTIFY: (
-    <div className="w-5 h-5 rounded-full flex items-center justify-center shadow-lg shadow-green-500/30 overflow-hidden">
-      <Image src="/spotify.png" alt="Spotify" width={20} height={20} className="w-full h-full object-cover" />
-    </div>
-  ),
-  DEEZER: (
-    <div className="w-5 h-5 rounded-full flex items-center justify-center shadow-lg shadow-purple-500/30 overflow-hidden">
-      <Image src="/deezer.jpg" alt="Deezer" width={20} height={20} className="w-full h-full object-cover" />
-    </div>
-  ),
-  YOUTUBE_MUSIC: (
-    <div className="w-5 h-5 rounded-full flex items-center justify-center shadow-lg shadow-red-500/30 overflow-hidden">
-      <Image src="/youtube-music.png" alt="YouTube Music" width={20} height={20} className="w-full h-full object-cover" />
-    </div>
-  ),
-  APPLE_MUSIC: (
-    <div className="w-5 h-5 rounded-full flex items-center justify-center shadow-lg shadow-gray-500/30 overflow-hidden">
-      <Image src="/apple-music.png" alt="Apple Music" width={20} height={20} className="w-full h-full object-cover" />
-    </div>
-  ),
-  SOUNDCLOUD: (
-    <div className="w-5 h-5 rounded-full flex items-center justify-center shadow-lg shadow-orange-600/30 overflow-hidden">
-      <Image src="/soundcloud.webp" alt="SoundCloud" width={20} height={20} className="w-full h-full object-cover" />
-    </div>
-  ),
-};
 
 
 function getPlaylistPlatforms(tracks: TrackInPlaylist[]): string[] {
@@ -144,22 +121,24 @@ export default function DashboardPage() {
     });
   };
 
-  const handleDelete = async (id: string) => {
-    if (!confirm("Êtes-vous sûr de vouloir supprimer cette playlist ?")) return;
+  const [pendingDelete, setPendingDelete] = useState<string | null>(null);
 
-    // Optimistic update
+  const handleDelete = async (id: string) => {
+    // Mise à jour optimiste
     const previousPlaylists = playlists;
     setPlaylists((prev) => prev.filter((p) => p.id !== id));
 
     try {
       const res = await fetch(`/api/playlists/${id}`, { method: "DELETE" });
       if (!res.ok) {
-        throw new Error("Erreur lors de la suppression");
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data.error || "Erreur lors de la suppression");
       }
+      toast.success("Playlist supprimée");
     } catch (err) {
       console.error("Failed to delete playlist:", err);
-      // Rollback en cas d'erreur
       setPlaylists(previousPlaylists);
+      toast.error(err instanceof Error ? err.message : "Erreur lors de la suppression");
     }
   };
 
@@ -177,24 +156,31 @@ export default function DashboardPage() {
       if (!res.ok) {
         throw new Error(data.error || "Erreur lors de l'export");
       }
+      if (data.warning) toast.warning(data.warning);
       if (data.spotifyUrl) {
-        window.open(data.spotifyUrl, "_blank");
+        toast.success("Playlist exportée vers Spotify", {
+          action: { label: "Ouvrir", onClick: () => window.open(data.spotifyUrl, "_blank", "noopener") },
+        });
       }
     } catch (err) {
       console.error("Export failed:", err);
-      alert("Erreur lors de l'export vers Spotify");
+      toast.error(err instanceof Error ? err.message : "Erreur lors de l'export vers Spotify");
     } finally {
       setExportingId(null);
     }
   };
 
-  const handleShare = useCallback(async (shareToken: string) => {
+  const handleShare = useCallback(async (shareToken: string, isPublic: boolean) => {
     const url = `${window.location.origin}/share/${shareToken}`;
     try {
       await navigator.clipboard.writeText(url);
-      alert("Lien de partage copié !");
+      toast.success(
+        isPublic
+          ? "Lien de partage copié"
+          : "Lien copié. La playlist est privée : rendez-la publique pour que le lien fonctionne."
+      );
     } catch {
-      prompt("Copiez ce lien :", url);
+      toast.info(url);
     }
   }, []);
 
@@ -413,7 +399,7 @@ export default function DashboardPage() {
                                     </Link>
                                   </DropdownMenuItem>
                                   <DropdownMenuItem
-                                    onClick={() => handleShare(playlist.shareToken)}
+                                    onClick={() => handleShare(playlist.shareToken, playlist.isPublic)}
                                     className="text-gray-300 hover:text-white hover:bg-violet-500/20 cursor-pointer"
                                   >
                                     <Share2 className="mr-2 h-4 w-4" />
@@ -421,7 +407,7 @@ export default function DashboardPage() {
                                   </DropdownMenuItem>
                                   <DropdownMenuSeparator className="bg-violet-500/30" />
                                   <DropdownMenuItem
-                                    onClick={() => handleDelete(playlist.id)}
+                                    onClick={() => setPendingDelete(playlist.id)}
                                     className="text-red-400 hover:text-red-300 hover:bg-red-500/20"
                                   >
                                     <Trash2 className="mr-2 h-4 w-4" />
@@ -437,7 +423,7 @@ export default function DashboardPage() {
                             <div className="flex items-center gap-1">
                               {platforms.map((platform) => (
                                 <div key={platform} className="relative">
-                                  {platformIcons[platform as keyof typeof platformIcons]}
+                                  {platform in PLATFORMS && <PlatformIcon platform={platform as PlatformCode} size={20} />}
                                 </div>
                               ))}
                               {platforms.length === 0 && (
@@ -527,6 +513,16 @@ export default function DashboardPage() {
           </Card>
         </div>
       </div>
+      <ConfirmDialog
+        open={pendingDelete !== null}
+        onOpenChange={(o) => !o && setPendingDelete(null)}
+        title="Supprimer la playlist ?"
+        description="Cette playlist sera définitivement supprimée de OmniGroove."
+        confirmLabel="Supprimer"
+        onConfirm={async () => {
+          if (pendingDelete) await handleDelete(pendingDelete);
+        }}
+      />
     </div>
   );
 }
