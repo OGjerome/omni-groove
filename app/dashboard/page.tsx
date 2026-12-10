@@ -182,7 +182,7 @@ export default function DashboardPage() {
       }
     } catch (err) {
       console.error("Export failed:", err);
-      alert("Erreur lors de l'export vers Spotify");
+      alert(err instanceof Error ? err.message : "Erreur lors de l'export vers Spotify");
     } finally {
       setExportingId(null);
     }
