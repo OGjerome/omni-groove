@@ -1,8 +1,8 @@
-import { PLATFORMS, type PlatformCode } from "@/components/playlist/platform-icon";
+import { PLATFORMS, type PlatformCode } from "@/lib/platforms";
 
 /**
  * Graphique en anneau (SVG, sans dépendance) : proportion des morceaux
- * disponibles sur chaque plateforme. Exigence « visualisation » du CDC.
+ * disponibles sur une plateforme. Exigence « visualisation » du CDC.
  */
 export function PlatformDonut({
   available,
@@ -51,29 +51,31 @@ export function PlatformDonut({
   );
 }
 
-/** Calcule la disponibilité par plateforme à partir des liens d'une liste de morceaux. */
-export function availabilityFrom(tracks: { links: { platform: string }[] }[]) {
-  const count = (platform: PlatformCode) =>
-    tracks.filter((t) => t.links.some((l) => l.platform === platform)).length;
+type Linked = { links: { platform: string }[] };
+
+/** Nombre de morceaux disponibles par plateforme. */
+export function availabilityFrom(tracks: Linked[], platforms: PlatformCode[]) {
+  const by = Object.fromEntries(
+    platforms.map((p) => [p, tracks.filter((t) => t.links.some((l) => l.platform === p)).length])
+  ) as Record<PlatformCode, number>;
   const both = tracks.filter(
     (t) => t.links.some((l) => l.platform === "SPOTIFY") && t.links.some((l) => l.platform === "DEEZER")
   ).length;
-  return { total: tracks.length, spotify: count("SPOTIFY"), deezer: count("DEEZER"), both };
+  return { total: tracks.length, by, both };
 }
 
-export function PlatformAvailability({ tracks }: { tracks: { links: { platform: string }[] }[] }) {
-  const a = availabilityFrom(tracks);
+export function PlatformAvailability({ tracks, platforms }: { tracks: Linked[]; platforms: PlatformCode[] }) {
+  const a = availabilityFrom(tracks, platforms);
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap justify-around gap-6">
-        <PlatformDonut platform="SPOTIFY" available={a.spotify} total={a.total} />
-        <PlatformDonut platform="DEEZER" available={a.deezer} total={a.total} />
+        {platforms.map((p) => (
+          <PlatformDonut key={p} platform={p} available={a.by[p]} total={a.total} />
+        ))}
       </div>
       <p className="text-center text-sm text-gray-400">
         Taux de correspondance Spotify ↔ Deezer :{" "}
-        <span className="text-white font-medium">
-          {a.total ? Math.round((a.both / a.total) * 100) : 0} %
-        </span>{" "}
+        <span className="text-white font-medium">{a.total ? Math.round((a.both / a.total) * 100) : 0} %</span>{" "}
         <span className="text-gray-500">(objectif CDC : 85 %)</span>
       </p>
     </div>

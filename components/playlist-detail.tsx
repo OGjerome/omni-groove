@@ -61,12 +61,16 @@ import { PlatformIcon } from "@/components/playlist/platform-icon";
 import { PlatformAvailability } from "@/components/playlist/platform-availability";
 import { TrackSearch, type SearchTrack } from "@/components/playlist/track-search";
 import { apiFetch } from "@/lib/client";
+import { MATCHED_PLATFORMS, PLATFORMS, songLinkUrl, type PlatformCode } from "@/lib/platforms";
+import { usePlatforms } from "@/lib/use-platforms";
+import { authorizeAppleMusic } from "@/lib/musickit";
 
 interface PlatformLink {
   id: string;
   platform: string;
   externalId: string;
   url: string;
+  matchType?: string;
 }
 
 interface TrackData {
@@ -137,6 +141,7 @@ export default function PlaylistDetail({ playlistId }: { playlistId: string }) {
   const [deezerOpen, setDeezerOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [regenOpen, setRegenOpen] = useState(false);
+  const { get: platformStatus, matched } = usePlatforms();
 
   const load = useCallback(async () => {
     try {
@@ -194,7 +199,10 @@ export default function PlaylistDetail({ playlistId }: { playlistId: string }) {
   const shareUrl = `${typeof window !== "undefined" ? window.location.origin : ""}/share/${playlist.shareToken}`;
   const cover = playlist.tracks.find((t) => t.track.imageUrl)?.track.imageUrl ?? null;
   const totalDuration = playlist.tracks.reduce((acc, t) => acc + t.track.duration, 0);
-  const lastSpotifyExport = playlist.exports?.find((e) => e.platform === "SPOTIFY");
+  const lastExports = (["SPOTIFY", "TIDAL", "APPLE_MUSIC"] as PlatformCode[])
+    .map((p) => playlist.exports?.find((e) => e.platform === p))
+    .filter((e): e is PlaylistExport => Boolean(e));
+  const shownPlatforms = MATCHED_PLATFORMS.filter((p) => matched.includes(p));
   const deezerTracks = playlist.tracks.filter((t) => linkOf(t.track, "DEEZER"));
 
   const q = searchQuery.trim().toLowerCase();
@@ -261,16 +269,29 @@ export default function PlaylistDetail({ playlistId }: { playlistId: string }) {
     });
   };
 
-  const handleExport = () =>
-    run("export", async () => {
-      const data = await apiFetch<{ spotifyUrl: string; warning?: string }>("/api/spotify/export", {
+  const exportTo = (target: "spotify" | "tidal" | "apple-music") =>
+    run(`export-${target}`, async () => {
+      let appleUserToken: string | undefined;
+      if (target === "apple-music") appleUserToken = await authorizeAppleMusic();
+      const data = await apiFetch<{ url: string | null; warning?: string }>(`/api/export/${target}`, {
         method: "POST",
-        body: JSON.stringify({ playlistId: playlist.id }),
+        body: JSON.stringify({ playlistId: playlist.id, appleUserToken }),
       });
+      const name = target === "spotify" ? "Spotify" : target === "tidal" ? "TIDAL" : "Apple Music";
       if (data.warning) toast.warning(data.warning);
-      toast.success("Playlist exportée vers Spotify", {
-        action: { label: "Ouvrir", onClick: () => window.open(data.spotifyUrl, "_blank", "noopener") },
-      });
+      toast.success(
+        target === "apple-music" ? "Playlist ajoutée à votre bibliothèque Apple Music" : `Playlist exportée vers ${name}`,
+        data.url ? { action: { label: "Ouvrir", onClick: () => window.open(data.url!, "_blank", "noopener") } } : undefined
+      );
+      await load();
+    });
+
+  const handleExport = () => exportTo("spotify");
+
+  const completeMatches = () =>
+    run("match", async () => {
+      await apiFetch(`/api/playlists/${playlist.id}/match`, { method: "POST" });
+      toast.success("Correspondances mises à jour");
       await load();
     });
 
@@ -358,11 +379,12 @@ export default function PlaylistDetail({ playlistId }: { playlistId: string }) {
                         <><Lock className="w-3 h-3 mr-1" /> Playlist privée</>
                       )}
                     </Badge>
-                    {lastSpotifyExport && (
-                      <Badge className="bg-green-500/15 text-green-300 border-green-500/30">
-                        Exportée sur Spotify le {new Date(lastSpotifyExport.createdAt).toLocaleDateString("fr-FR")}
+                    {lastExports.map((e) => (
+                      <Badge key={e.id} className="bg-green-500/15 text-green-300 border-green-500/30">
+                        Exportée sur {PLATFORMS[e.platform as PlatformCode]?.name ?? e.platform} le{" "}
+                        {new Date(e.createdAt).toLocaleDateString("fr-FR")}
                       </Badge>
-                    )}
+                    ))}
                   </div>
                   <h1 className="text-4xl font-bold text-white mb-2">{playlist.title}</h1>
                   <p className="text-gray-400">
@@ -376,11 +398,11 @@ export default function PlaylistDetail({ playlistId }: { playlistId: string }) {
                   <Button
                     size="lg"
                     onClick={handleExport}
-                    disabled={busy === "export" || playlist.tracks.length === 0}
+                    disabled={busy === "export-spotify" || playlist.tracks.length === 0}
                     className="bg-[#1DB954] hover:bg-[#1aa34a] text-white border-0"
                   >
                     <PlatformIcon platform="SPOTIFY" size={18} />
-                    <span className="ml-2">{busy === "export" ? "Export..." : "Exporter vers Spotify"}</span>
+                    <span className="ml-2">{busy === "export-spotify" ? "Export..." : "Exporter vers Spotify"}</span>
                   </Button>
                   <Button size="lg" variant="outline" onClick={handleShare} className={outlineBtn}>
                     <Share2 className="w-5 h-5 mr-2" />
@@ -492,20 +514,48 @@ export default function PlaylistDetail({ playlistId }: { playlistId: string }) {
                           <TableCell className="text-gray-400">{tip.track.album || "—"}</TableCell>
                           <TableCell>
                             <div className="flex items-center gap-2">
-                              {sp ? (
-                                <a href={sp.url} target="_blank" rel="noopener noreferrer" aria-label="Ouvrir sur Spotify">
-                                  <PlatformIcon platform="SPOTIFY" size={20} />
-                                </a>
-                              ) : (
-                                <PlatformIcon platform="SPOTIFY" size={20} muted />
-                              )}
-                              {dz ? (
-                                <a href={dz.url} target="_blank" rel="noopener noreferrer" aria-label="Ouvrir sur Deezer">
-                                  <PlatformIcon platform="DEEZER" size={20} />
-                                </a>
-                              ) : (
-                                <PlatformIcon platform="DEEZER" size={20} muted />
-                              )}
+                              {shownPlatforms.map((code) => {
+                                const link = linkOf(tip.track, code);
+                                return link ? (
+                                  <a
+                                    key={code}
+                                    href={link.url}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    aria-label={`Ouvrir sur ${PLATFORMS[code].name}${link.matchType === "approx" ? " (correspondance approximative)" : ""}`}
+                                    className={link.matchType === "approx" ? "opacity-80" : ""}
+                                  >
+                                    <PlatformIcon platform={code} size={20} />
+                                  </a>
+                                ) : (
+                                  <PlatformIcon key={code} platform={code} size={20} muted />
+                                );
+                              })}
+                              <DropdownMenu>
+                                <DropdownMenuTrigger asChild>
+                                  <Button variant="ghost" size="sm" className="px-1 text-gray-500 hover:text-white" aria-label="Écouter sur d'autres plateformes">
+                                    <MoreHorizontal className="w-4 h-4" />
+                                  </Button>
+                                </DropdownMenuTrigger>
+                                <DropdownMenuContent className="bg-gray-900/95 backdrop-blur-xl border-violet-500/30">
+                                  {(["YOUTUBE_MUSIC", "SOUNDCLOUD", ...MATCHED_PLATFORMS.filter((c) => !linkOf(tip.track, c))] as PlatformCode[]).map((code) => (
+                                    <DropdownMenuItem key={code} asChild className="text-gray-300 hover:text-white hover:bg-violet-500/20">
+                                      <a href={PLATFORMS[code].searchUrl(`${tip.track.artist} ${tip.track.title}`)} target="_blank" rel="noopener noreferrer">
+                                        <PlatformIcon platform={code} />
+                                        <span className="ml-2">Chercher sur {PLATFORMS[code].name}</span>
+                                      </a>
+                                    </DropdownMenuItem>
+                                  ))}
+                                  {(sp ?? dz) && (
+                                    <DropdownMenuItem asChild className="text-gray-300 hover:text-white hover:bg-violet-500/20">
+                                      <a href={songLinkUrl((sp ?? dz)!.url)} target="_blank" rel="noopener noreferrer">
+                                        <Link2 className="h-4 w-4" />
+                                        <span className="ml-2">Toutes les plateformes (song.link)</span>
+                                      </a>
+                                    </DropdownMenuItem>
+                                  )}
+                                </DropdownMenuContent>
+                              </DropdownMenu>
                             </div>
                           </TableCell>
                           <TableCell className="text-gray-400 text-right font-mono text-sm">
@@ -539,7 +589,11 @@ export default function PlaylistDetail({ playlistId }: { playlistId: string }) {
                 <CardTitle className="text-white">Disponibilité par plateforme</CardTitle>
               </CardHeader>
               <CardContent>
-                <PlatformAvailability tracks={playlist.tracks.map((t) => t.track)} />
+                <PlatformAvailability tracks={playlist.tracks.map((t) => t.track)} platforms={shownPlatforms} />
+                <Button variant="ghost" size="sm" onClick={completeMatches} disabled={busy === "match"} className="mt-3 w-full text-violet-400 hover:text-white">
+                  <RefreshCw className={`w-4 h-4 mr-2 ${busy === "match" ? "animate-spin" : ""}`} />
+                  Rechercher les morceaux manquants sur les autres plateformes
+                </Button>
               </CardContent>
             </Card>
 
@@ -548,10 +602,30 @@ export default function PlaylistDetail({ playlistId }: { playlistId: string }) {
                 <CardTitle className="text-white">Options d&apos;export</CardTitle>
               </CardHeader>
               <CardContent className="space-y-3">
-                <Button onClick={handleExport} disabled={busy === "export" || playlist.tracks.length === 0} className="w-full bg-[#1DB954] hover:bg-[#1aa34a] text-white border-0">
+                <Button onClick={handleExport} disabled={busy === "export-spotify" || playlist.tracks.length === 0} className="w-full bg-[#1DB954] hover:bg-[#1aa34a] text-white border-0">
                   <PlatformIcon platform="SPOTIFY" />
-                  <span className="ml-2">{busy === "export" ? "Export..." : "Créer la playlist sur Spotify"}</span>
+                  <span className="ml-2">{busy === "export-spotify" ? "Export..." : "Créer la playlist sur Spotify"}</span>
                 </Button>
+                {platformStatus("TIDAL")?.export &&
+                  (platformStatus("TIDAL")?.connected ? (
+                    <Button onClick={() => exportTo("tidal")} disabled={busy === "export-tidal" || playlist.tracks.length === 0} className="w-full bg-black hover:bg-gray-900 text-white border border-gray-700">
+                      <PlatformIcon platform="TIDAL" />
+                      <span className="ml-2">{busy === "export-tidal" ? "Export..." : "Créer la playlist sur TIDAL"}</span>
+                    </Button>
+                  ) : (
+                    <Button asChild variant="outline" className={`w-full ${outlineBtn}`}>
+                      <a href="/api/connect/tidal">
+                        <PlatformIcon platform="TIDAL" />
+                        <span className="ml-2">Connecter TIDAL pour exporter</span>
+                      </a>
+                    </Button>
+                  ))}
+                {platformStatus("APPLE_MUSIC")?.export && (
+                  <Button onClick={() => exportTo("apple-music")} disabled={busy === "export-apple-music" || playlist.tracks.length === 0} className="w-full bg-[#FA2D48] hover:bg-[#e0283f] text-white border-0">
+                    <PlatformIcon platform="APPLE_MUSIC" />
+                    <span className="ml-2">{busy === "export-apple-music" ? "Export..." : "Ajouter à Apple Music"}</span>
+                  </Button>
+                )}
                 <Button onClick={() => setDeezerOpen(true)} variant="outline" className={`w-full ${outlineBtn}`}>
                   <PlatformIcon platform="DEEZER" />
                   <span className="ml-2">Ouvrir les morceaux sur Deezer ({deezerTracks.length})</span>
@@ -565,8 +639,8 @@ export default function PlaylistDetail({ playlistId }: { playlistId: string }) {
                   ))}
                 </div>
                 <p className="text-xs text-gray-500">
-                  Deezer n&apos;accepte plus de nouvelles applications : l&apos;export direct vers un compte Deezer est
-                  remplacé par des liens et des fichiers (M3U, CSV, JSON).
+                  Deezer, YouTube Music et SoundCloud : liens et fichiers (M3U, CSV, JSON), leurs API ne permettent pas
+                  l&apos;export direct pour une application comme OmniGroove.
                 </p>
               </CardContent>
             </Card>

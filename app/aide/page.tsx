@@ -49,18 +49,37 @@ export default function AidePage() {
           donc impossible. Utilisez « Ouvrir sur Deezer » (liste des liens) ou le fichier CSV.
         </li>
         <li>
+          <strong>TIDAL</strong> : liez votre compte dans « Plateformes », puis « Créer la playlist sur TIDAL ».
+          Les morceaux sont retrouvés par leur code ISRC.
+        </li>
+        <li>
+          <strong>Apple Music</strong> : « Ajouter à Apple Music » ouvre l&apos;autorisation Apple, puis crée la
+          playlist dans votre bibliothèque (abonnement Apple Music nécessaire).
+        </li>
+        <li>
+          <strong>YouTube Music et SoundCloud</strong> : le menu « … » de chaque morceau ouvre la recherche sur ces
+          plateformes. Leurs API ne permettent pas d&apos;export.
+        </li>
+        <li>
           <strong>Fichier</strong> : M3U pour les lecteurs audio (VLC…), CSV pour un tableur, JSON pour les
           développeurs.
         </li>
       </ul>
 
-      <h2>6. Statistiques</h2>
+      <h2>6. Retrouver les morceaux sur les autres plateformes</h2>
+      <p>
+        Les pastilles de chaque morceau indiquent s&apos;il a été trouvé sur Spotify, Deezer, TIDAL ou Apple Music.
+        Une pastille grisée signifie « introuvable pour l&apos;instant ». Le bouton « Rechercher les morceaux manquants
+        » relance la recherche, utile pour les grandes playlists.
+      </p>
+
+      <h2>7. Statistiques</h2>
       <p>
         Le menu « Statistiques » montre la part de vos morceaux disponibles sur chaque plateforme, le taux de
         correspondance Spotify ↔ Deezer et la part de playlists exportées.
       </p>
 
-      <h2>7. Vos données</h2>
+      <h2>8. Vos données</h2>
       <p>
         Dans « Paramètres », vous pouvez télécharger vos données, supprimer toutes vos playlists ou supprimer votre
         compte. Voir aussi la <Link href="/confidentialite">politique de confidentialité</Link>.

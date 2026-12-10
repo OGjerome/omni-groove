@@ -23,6 +23,7 @@ enum PlatformName {
   APPLE_MUSIC
   SOUNDCLOUD
   YOUTUBE_MUSIC
+  TIDAL
 }
 
 // --- MODELS ---
@@ -104,6 +105,8 @@ model PlatformLink {
   platform     PlatformName
   externalId   String       // ID propre à la plateforme (ex: Spotify ID)
   url          String       // Lien direct
+  // Fiabilité de la correspondance : "id" (choisi par l'utilisateur), "isrc", "approx" (titre + artiste + durée)
+  matchType    String       @default("id")
   
   trackId      String
   track        Track        @relation(fields: [trackId], references: [id], onDelete: Cascade)

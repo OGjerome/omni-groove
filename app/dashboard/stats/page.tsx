@@ -7,6 +7,8 @@ import { BarChart3 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { PlatformDonut } from "@/components/playlist/platform-availability";
 import { PLATFORMS } from "@/components/playlist/platform-icon";
+import { usePlatforms } from "@/lib/use-platforms";
+import type { PlatformCode } from "@/lib/platforms";
 import type { UserStats } from "@/lib/stats";
 
 const pct = (r: number) => `${Math.round(r * 100)} %`;
@@ -26,6 +28,10 @@ function Kpi({ label, value, hint }: { label: string; value: string | number; hi
 export default function StatsPage() {
   const [stats, setStats] = useState<UserStats | null>(null);
   const [error, setError] = useState("");
+  const { matched } = usePlatforms();
+  const shown = (["SPOTIFY", "DEEZER", "TIDAL", "APPLE_MUSIC"] as const).filter((p) =>
+    matched.includes(p as PlatformCode)
+  );
 
   useEffect(() => {
     fetch("/api/stats")
@@ -63,8 +69,9 @@ export default function StatsPage() {
               <CardTitle className="text-white">Disponibilité de vos morceaux par plateforme</CardTitle>
             </CardHeader>
             <CardContent className="flex flex-wrap justify-around gap-8">
-              <PlatformDonut platform="SPOTIFY" available={stats.availability.SPOTIFY} total={stats.tracks} size={140} />
-              <PlatformDonut platform="DEEZER" available={stats.availability.DEEZER} total={stats.tracks} size={140} />
+              {shown.map((code) => (
+                <PlatformDonut key={code} platform={code} available={stats.availability[code]} total={stats.tracks} size={140} />
+              ))}
             </CardContent>
           </Card>
 
@@ -84,8 +91,8 @@ export default function StatsPage() {
                       {p.total} morceaux{p.exported ? " • exportée" : ""}
                     </span>
                   </div>
-                  {(["SPOTIFY", "DEEZER"] as const).map((code) => {
-                    const n = code === "SPOTIFY" ? p.spotify : p.deezer;
+                  {shown.map((code) => {
+                    const n = p.by[code];
                     const w = p.total ? (n / p.total) * 100 : 0;
                     return (
                       <div key={code} className="flex items-center gap-2">

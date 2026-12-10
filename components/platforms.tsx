@@ -3,6 +3,9 @@
 import { CheckCircle, ExternalLink, Info, Link2, Unlink } from "lucide-react";
 import Image from "next/image";
 import { useEffect, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { PLATFORMS, type PlatformCode } from "@/lib/platforms";
+import { usePlatforms } from "@/lib/use-platforms";
 import { signIn, signOut, useSession } from "next-auth/react";
 import { toast } from "sonner";
 
@@ -18,16 +21,45 @@ interface AccountInfo {
   updatedAt: string;
 }
 
-const FUTURE = [
-  { name: "Apple Music", icon: "/apple-music.png" },
-  { name: "YouTube Music", icon: "/youtube-music.png" },
-  { name: "SoundCloud", icon: "/soundcloud.webp" },
-];
+const DETAILS: Partial<Record<PlatformCode, { subtitle: string; text: string }>> = {
+  TIDAL: {
+    subtitle: "Correspondance par ISRC et export de playlists",
+    text: "Liez votre compte TIDAL pour y créer vos playlists. Les morceaux sont retrouvés par leur code ISRC.",
+  },
+  APPLE_MUSIC: {
+    subtitle: "Liens et export dans votre bibliothèque",
+    text: "Les morceaux sont retrouvés sur Apple Music et un lien direct est affiché. Un abonnement Apple Music est nécessaire pour l'export.",
+  },
+  YOUTUBE_MUSIC: {
+    subtitle: "Liens de recherche",
+    text: "YouTube Music n'a pas d'API publique et YouTube ne fournit pas d'ISRC : OmniGroove propose un lien de recherche pour chaque morceau.",
+  },
+  SOUNDCLOUD: {
+    subtitle: "Liens de recherche",
+    text: "L'API SoundCloud est réservée aux abonnés Artist Pro et ne fournit pas d'ISRC : OmniGroove propose un lien de recherche pour chaque morceau.",
+  },
+};
 
 export default function Platforms() {
   const { data: session } = useSession();
   const [accounts, setAccounts] = useState<AccountInfo[] | null>(null);
   const [confirmOpen, setConfirmOpen] = useState(false);
+  const [tidalConfirm, setTidalConfirm] = useState(false);
+  const { get, reload } = usePlatforms();
+  const params = useSearchParams();
+
+  useEffect(() => {
+    const t = params.get("tidal");
+    if (t === "connected") toast.success("Compte TIDAL lié");
+    if (t === "error") toast.error("La liaison avec TIDAL a échoué");
+  }, [params]);
+
+  const disconnectTidal = async () => {
+    const res = await fetch("/api/me/accounts/tidal", { method: "DELETE" });
+    if (!res.ok) return void toast.error("Impossible de délier TIDAL");
+    toast.success("Compte TIDAL délié");
+    reload();
+  };
 
   useEffect(() => {
     fetch("/api/me")
@@ -55,7 +87,8 @@ export default function Platforms() {
         <div>
           <h1 className="text-3xl font-bold text-white">Plateformes connectées</h1>
           <p className="text-gray-400 mt-2">
-            OmniGroove prend en charge Spotify (connexion et export) et Deezer (recherche et correspondance).
+            Spotify sert à la connexion. Les autres plateformes servent à retrouver vos morceaux et, quand leur API le
+            permet, à exporter vos playlists.
           </p>
         </div>
 
@@ -146,22 +179,72 @@ export default function Platforms() {
           </Card>
         </div>
 
-        <Card className="bg-gray-900/30 border-gray-700/40">
-          <CardHeader>
-            <CardTitle className="text-gray-300 text-base">Prochainement</CardTitle>
-            <CardDescription className="text-gray-500">Hors du périmètre actuel, prévues dans une version ultérieure.</CardDescription>
-          </CardHeader>
-          <CardContent className="flex flex-wrap gap-6">
-            {FUTURE.map((p) => (
-              <div key={p.name} className="flex items-center gap-2 opacity-50">
-                <Image src={p.icon} alt="" width={24} height={24} className="rounded-full grayscale" />
-                <span className="text-gray-400 text-sm">{p.name}</span>
-              </div>
-            ))}
-          </CardContent>
-        </Card>
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          {(["TIDAL", "APPLE_MUSIC", "YOUTUBE_MUSIC", "SOUNDCLOUD"] as PlatformCode[]).map((code) => {
+            const info = PLATFORMS[code];
+            const status = get(code);
+            const details = DETAILS[code]!;
+            const linkOnly = info.level === "search-link";
+            return (
+              <Card key={code} className="bg-gray-900/50 border-violet-500/20">
+                <CardHeader>
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-3">
+                      <Image src={info.icon} alt="" width={40} height={40} unoptimized={info.icon.endsWith(".svg")} className="rounded-full" />
+                      <div>
+                        <CardTitle className="text-white">{info.name}</CardTitle>
+                        <CardDescription className="text-gray-400">{details.subtitle}</CardDescription>
+                      </div>
+                    </div>
+                    {status?.connected ? (
+                      <Badge className="bg-green-500/20 text-green-300 border-green-500/30">
+                        <CheckCircle className="w-3 h-3 mr-1" /> Lié
+                      </Badge>
+                    ) : linkOnly ? (
+                      <Badge className="bg-gray-500/20 text-gray-300 border-gray-500/30">Liens</Badge>
+                    ) : status?.export ? (
+                      <Badge className="bg-violet-500/20 text-violet-300 border-violet-500/30">Disponible</Badge>
+                    ) : (
+                      <Badge className="bg-gray-500/20 text-gray-300 border-gray-500/30">Liens</Badge>
+                    )}
+                  </div>
+                </CardHeader>
+                <CardContent className="space-y-3 text-sm text-gray-400">
+                  <p>{details.text}</p>
+                  {status?.note && (
+                    <p className="flex gap-2">
+                      <Info className="w-4 h-4 shrink-0 mt-0.5 text-amber-400" />
+                      {status.note}
+                    </p>
+                  )}
+                  {code === "TIDAL" && status?.export && (
+                    status.connected ? (
+                      <Button variant="outline" onClick={() => setTidalConfirm(true)} className="border-red-500/30 text-red-400 hover:bg-red-500/20 bg-transparent">
+                        <Unlink className="w-4 h-4 mr-2" /> Délier TIDAL
+                      </Button>
+                    ) : (
+                      <Button asChild className="bg-black hover:bg-gray-900 text-white border border-gray-700">
+                        <a href="/api/connect/tidal">
+                          <Link2 className="w-4 h-4 mr-2" /> Lier mon compte TIDAL
+                        </a>
+                      </Button>
+                    )
+                  )}
+                </CardContent>
+              </Card>
+            );
+          })}
+        </div>
       </div>
 
+      <ConfirmDialog
+        open={tidalConfirm}
+        onOpenChange={setTidalConfirm}
+        title="Délier TIDAL ?"
+        description="Les accès TIDAL enregistrés seront supprimés. Vos playlists déjà créées sur TIDAL ne sont pas touchées."
+        confirmLabel="Délier"
+        onConfirm={disconnectTidal}
+      />
       <ConfirmDialog
         open={confirmOpen}
         onOpenChange={setConfirmOpen}

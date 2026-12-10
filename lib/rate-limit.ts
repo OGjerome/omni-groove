@@ -63,7 +63,8 @@ export async function rateLimit(name: LimitName, id: string) {
 
 export function limitNameFor(pathname: string, method: string): LimitName {
   if (pathname.startsWith("/api/auth")) return "auth";
-  if (pathname.startsWith("/api/spotify/export")) return "export";
+  if (pathname.startsWith("/api/spotify/export") || pathname.startsWith("/api/export/")) return "export";
+  if (pathname.endsWith("/match")) return "export";
   if (pathname.startsWith("/api/search") || pathname.includes("/search")) return "search";
   if (method === "GET") return "api";
   return "api";

@@ -39,6 +39,11 @@ export default function ConfidentialitePage() {
             <td>Rechercher des morceaux et exporter vos playlists sur votre compte</td>
           </tr>
           <tr>
+            <td>Identifiant TIDAL et jetons d&apos;accès (chiffrés), si vous liez TIDAL</td>
+            <td>TIDAL (OAuth 2.1)</td>
+            <td>Exporter vos playlists sur votre compte TIDAL</td>
+          </tr>
+          <tr>
             <td>Playlists, morceaux, liens de partage, historique des exports</td>
             <td>Vous</td>
             <td>Fournir le service</td>
@@ -79,7 +84,16 @@ export default function ConfidentialitePage() {
         <li>Vercel (hébergement de l&apos;application et de la base de données) : {SITE.host}.</li>
         <li>Spotify : uniquement les appels que vous déclenchez (recherche, création de playlist sur votre compte).</li>
         <li>
-          Deezer : reçoit des recherches de morceaux et des codes ISRC, sans aucune donnée vous concernant.
+          Deezer, Apple (recherche iTunes) et TIDAL : reçoivent des recherches de morceaux et des codes ISRC, sans
+          aucune donnée vous concernant.
+        </li>
+        <li>
+          TIDAL, si vous liez votre compte : les jetons d&apos;accès sont chiffrés en base et servent uniquement à créer
+          les playlists que vous exportez. Vous pouvez délier TIDAL dans Plateformes.
+        </li>
+        <li>
+          Apple Music, si vous exportez vers Apple Music : l&apos;autorisation est donnée dans votre navigateur et le
+          jeton n&apos;est pas conservé par OmniGroove.
         </li>
       </ul>
       <p>

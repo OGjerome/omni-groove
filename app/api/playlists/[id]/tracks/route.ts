@@ -4,7 +4,7 @@ import { ApiError, parseBody, withErrors } from "@/lib/api";
 import { requirePlaylistOwner } from "@/lib/authz";
 import { addTracksSchema, LIMITS } from "@/lib/validation";
 import { dedupe, upsertTracks } from "@/lib/tracks";
-import { completeDeezerLinks } from "@/lib/matching";
+import { completeLinks } from "@/lib/matching";
 
 type Ctx = { params: Promise<{ id: string }> };
 
@@ -12,7 +12,7 @@ type Ctx = { params: Promise<{ id: string }> };
 // Les morceaux déjà présents sont ignorés.
 export const POST = withErrors(async (request: Request, { params }: Ctx) => {
   const { id } = await params;
-  await requirePlaylistOwner(id);
+  const { session } = await requirePlaylistOwner(id);
   const { tracks } = await parseBody(request, addTracksSchema);
 
   const added = await prisma.$transaction(async (tx) => {
@@ -35,6 +35,6 @@ export const POST = withErrors(async (request: Request, { params }: Ctx) => {
     return trackIds.length;
   });
 
-  const matching = await completeDeezerLinks(id).catch(() => null);
+  const matching = await completeLinks(id, { spotifyToken: session.accessToken }).catch(() => null);
   return NextResponse.json({ added, matching }, { status: 201 });
 });

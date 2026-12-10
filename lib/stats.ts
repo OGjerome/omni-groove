@@ -35,6 +35,8 @@ export async function getUserStats(userId: string) {
     availability: {
       SPOTIFY: count("SPOTIFY"),
       DEEZER: count("DEEZER"),
+      TIDAL: count("TIDAL"),
+      APPLE_MUSIC: count("APPLE_MUSIC"),
     },
     matching: { matched: both, total: tracks.length, rate: tracks.length ? both / tracks.length : 0 },
     exports: {
@@ -48,8 +50,12 @@ export async function getUserStats(userId: string) {
         id: p.id,
         title: p.title,
         total: sets.length,
-        spotify: sets.filter((s) => s.has("SPOTIFY")).length,
-        deezer: sets.filter((s) => s.has("DEEZER")).length,
+        by: {
+          SPOTIFY: sets.filter((s) => s.has("SPOTIFY")).length,
+          DEEZER: sets.filter((s) => s.has("DEEZER")).length,
+          TIDAL: sets.filter((s) => s.has("TIDAL")).length,
+          APPLE_MUSIC: sets.filter((s) => s.has("APPLE_MUSIC")).length,
+        },
         exported: p.exports.length > 0,
       };
     }),

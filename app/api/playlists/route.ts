@@ -4,7 +4,7 @@ import { parseBody, withErrors } from "@/lib/api";
 import { requireUser } from "@/lib/authz";
 import { playlistCreateSchema } from "@/lib/validation";
 import { dedupe, upsertTracks } from "@/lib/tracks";
-import { completeDeezerLinks } from "@/lib/matching";
+import { completeLinks } from "@/lib/matching";
 
 // GET /api/playlists — Lister les playlists de l'utilisateur connecté
 export const GET = withErrors(async () => {
@@ -27,7 +27,7 @@ export const GET = withErrors(async () => {
 
 // POST /api/playlists — Créer une playlist en base de données
 export const POST = withErrors(async (request: Request) => {
-  const { user } = await requireUser();
+  const { user, session } = await requireUser();
   const { title, description, isPublic = false, tracks } = await parseBody(
     request,
     playlistCreateSchema
@@ -50,8 +50,8 @@ export const POST = withErrors(async (request: Request) => {
     return newPlaylist;
   });
 
-  // Correspondance Deezer par ISRC (sans bloquer la réponse en cas d'échec)
-  const matching = await completeDeezerLinks(playlist.id).catch((err) => {
+  // Correspondance multi-plateformes (sans bloquer la réponse en cas d'échec)
+  const matching = await completeLinks(playlist.id, { spotifyToken: session.accessToken }).catch((err) => {
     console.error("Correspondance Deezer:", err);
     return null;
   });

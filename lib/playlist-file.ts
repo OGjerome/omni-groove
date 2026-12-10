@@ -28,7 +28,7 @@ const oneLine = (s: string) => s.replace(/[\r\n]+/g, " ").trim();
 export function toM3U(p: FilePlaylist) {
   const lines = ["#EXTM3U", `#PLAYLIST:${oneLine(p.title)}`];
   for (const t of p.tracks) {
-    const url = urlOf(t, "SPOTIFY") || urlOf(t, "DEEZER");
+    const url = urlOf(t, "SPOTIFY") || urlOf(t, "DEEZER") || urlOf(t, "TIDAL") || urlOf(t, "APPLE_MUSIC");
     lines.push(`#EXTINF:${t.duration},${oneLine(t.artist)} - ${oneLine(t.title)}`);
     if (t.album) lines.push(`#EXTALB:${oneLine(t.album)}`);
     lines.push(url || `# ${oneLine(t.artist)} - ${oneLine(t.title)}`);
@@ -44,9 +44,9 @@ function csvCell(v: string | number) {
 }
 
 export function toCSV(p: FilePlaylist) {
-  const header = ["position", "titre", "artiste", "album", "duree_s", "isrc", "spotify", "deezer"];
+  const header = ["position", "titre", "artiste", "album", "duree_s", "isrc", "spotify", "deezer", "tidal", "apple_music"];
   const rows = p.tracks.map((t, i) =>
-    [i + 1, t.title, t.artist, t.album ?? "", t.duration, realIsrc(t.isrc), urlOf(t, "SPOTIFY"), urlOf(t, "DEEZER")]
+    [i + 1, t.title, t.artist, t.album ?? "", t.duration, realIsrc(t.isrc), urlOf(t, "SPOTIFY"), urlOf(t, "DEEZER"), urlOf(t, "TIDAL"), urlOf(t, "APPLE_MUSIC")]
       .map(csvCell)
       .join(",")
   );

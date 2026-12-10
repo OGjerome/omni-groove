@@ -20,6 +20,8 @@ import { useCallback, useEffect, useState } from "react";
 import { useSession } from "next-auth/react";
 import { toast } from "sonner";
 import { ConfirmDialog } from "@/components/confirm-dialog";
+import { PlatformIcon } from "@/components/playlist/platform-icon";
+import { PLATFORMS, type PlatformCode } from "@/lib/platforms";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -68,33 +70,6 @@ interface Playlist {
   updatedAt: string;
 }
 
-const platformIcons = {
-  SPOTIFY: (
-    <div className="w-5 h-5 rounded-full flex items-center justify-center shadow-lg shadow-green-500/30 overflow-hidden">
-      <Image src="/spotify.png" alt="Spotify" width={20} height={20} className="w-full h-full object-cover" />
-    </div>
-  ),
-  DEEZER: (
-    <div className="w-5 h-5 rounded-full flex items-center justify-center shadow-lg shadow-purple-500/30 overflow-hidden">
-      <Image src="/deezer.jpg" alt="Deezer" width={20} height={20} className="w-full h-full object-cover" />
-    </div>
-  ),
-  YOUTUBE_MUSIC: (
-    <div className="w-5 h-5 rounded-full flex items-center justify-center shadow-lg shadow-red-500/30 overflow-hidden">
-      <Image src="/youtube-music.png" alt="YouTube Music" width={20} height={20} className="w-full h-full object-cover" />
-    </div>
-  ),
-  APPLE_MUSIC: (
-    <div className="w-5 h-5 rounded-full flex items-center justify-center shadow-lg shadow-gray-500/30 overflow-hidden">
-      <Image src="/apple-music.png" alt="Apple Music" width={20} height={20} className="w-full h-full object-cover" />
-    </div>
-  ),
-  SOUNDCLOUD: (
-    <div className="w-5 h-5 rounded-full flex items-center justify-center shadow-lg shadow-orange-600/30 overflow-hidden">
-      <Image src="/soundcloud.webp" alt="SoundCloud" width={20} height={20} className="w-full h-full object-cover" />
-    </div>
-  ),
-};
 
 
 function getPlaylistPlatforms(tracks: TrackInPlaylist[]): string[] {
@@ -448,7 +423,7 @@ export default function DashboardPage() {
                             <div className="flex items-center gap-1">
                               {platforms.map((platform) => (
                                 <div key={platform} className="relative">
-                                  {platformIcons[platform as keyof typeof platformIcons]}
+                                  {platform in PLATFORMS && <PlatformIcon platform={platform as PlatformCode} size={20} />}
                                 </div>
                               ))}
                               {platforms.length === 0 && (

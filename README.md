@@ -1,6 +1,6 @@
 # OmniGroove
 
-Application web pour créer des playlists à partir de **Spotify** et **Deezer**, les partager par lien et les exporter (Spotify, liens Deezer, fichiers M3U/CSV/JSON).
+Application web pour créer des playlists à partir de **Spotify** et **Deezer**, les partager par lien, retrouver les morceaux sur **TIDAL**, **Apple Music**, **YouTube Music** et **SoundCloud**, et les exporter (Spotify, TIDAL, Apple Music, liens, fichiers M3U/CSV/JSON).
 
 Projet étudiant M2 Open Innovation.
 
@@ -55,6 +55,21 @@ La CI GitHub Actions (`.github/workflows/ci.yml`) lance lint, typecheck, tests a
 | `CRON_SECRET` | oui en prod | Protège la route de purge RGPD appelée par Vercel Cron |
 | `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` | recommandé | Limitation des requêtes partagée entre instances (sinon repli en mémoire par instance) |
 | `NEXT_PUBLIC_SUPPORT_EMAIL` | recommandé | Adresse de support affichée dans l'aide et les pages légales |
+| `TIDAL_CLIENT_ID`, `TIDAL_CLIENT_SECRET` | optionnel | Active la correspondance TIDAL par ISRC et l'export (liaison du compte en OAuth PKCE, redirect `/api/connect/tidal/callback`) |
+| `APPLE_MUSIC_TEAM_ID`, `APPLE_MUSIC_KEY_ID`, `APPLE_MUSIC_PRIVATE_KEY` | optionnel | Clé MusicKit (Apple Developer Program) : correspondance Apple Music par ISRC et export dans la bibliothèque. Sans elle, les liens Apple Music sont trouvés par recherche iTunes (approximative) |
+
+## Plateformes
+
+| Plateforme | Recherche | Correspondance | Export | Condition |
+|---|---|---|---|---|
+| Spotify | oui | ISRC | oui | connexion de l'utilisateur |
+| Deezer | oui (API publique) | ISRC | liens + fichiers | aucune (OAuth Deezer fermé aux nouvelles apps) |
+| TIDAL | non | ISRC | oui | `TIDAL_CLIENT_ID/SECRET` + compte lié |
+| Apple Music | non | ISRC avec clé MusicKit, sinon titre + artiste + durée (iTunes Search) | oui avec clé MusicKit | Apple Developer Program, abonnement Apple Music de l'utilisateur |
+| YouTube Music | non | lien de recherche | non | pas d'API YouTube Music ni d'ISRC ; quota YouTube Data API trop bas |
+| SoundCloud | non | lien de recherche | non | API réservée aux abonnés Artist Pro, pas d'ISRC |
+
+L'API publique Odesli/song.link a été fermée en 2026 ; l'app propose seulement un lien vers la page song.link du morceau.
 
 ## Architecture
 
